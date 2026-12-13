@@ -1,0 +1,20 @@
+name: Aviso de agua cada 2 horas
+
+# Cada 2 horas en punto (hora UTC). El servidor salta la noche (00:00–06:59)
+# según la hora local de cada móvil. Puede retrasarse unos minutos.
+on:
+  schedule:
+    - cron: "0 */2 * * *"
+  workflow_dispatch:
+
+jobs:
+  enviar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enviar aviso a los móviles suscritos
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl -fsS --max-time 60 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            https://hora-de-tomar-agua.vercel.app/api/send

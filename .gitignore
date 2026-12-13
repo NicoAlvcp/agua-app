@@ -16,3 +16,6 @@ windows/
 # Windows / OneDrive
 Thumbs.db
 desktop.ini
+
+node_modules/
+.vercel/

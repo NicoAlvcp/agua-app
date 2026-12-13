@@ -1,5 +1,5 @@
 // Service worker: permite instalar la app y mostrar notificaciones en Android.
-const CACHE = "agua-v1";
+const CACHE = "agua-v2";
 const FILES = ["/", "/index.html", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -14,8 +14,26 @@ self.addEventListener("activate", (e) => {
   self.clients.claim();
 });
 
+// Aviso que llega del servidor cada 2 horas (aunque la app esté cerrada).
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data ? e.data.text() : "" }; }
+  e.waitUntil(
+    self.registration.showNotification(d.title || "💧 Es hora de tomar agua", {
+      body: d.body || "Es hora de tomar agua",
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      tag: "agua",
+      renotify: true,
+      requireInteraction: true,
+      vibrate: [300, 150, 300, 150, 300],
+    })
+  );
+});
+
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
+  if (new URL(e.request.url).pathname.startsWith("/api/")) return;
   e.respondWith(
     fetch(e.request).catch(() => caches.match(e.request).then((r) => r || caches.match("/")))
   );
