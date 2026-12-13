@@ -1,6 +1,6 @@
 // Service worker: permite instalar la app y mostrar notificaciones en Android.
-const CACHE = "agua-v3";
-const FILES = ["/", "/index.html", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/gluc.mp3", "/gluc.ogg"];
+const CACHE = "agua-v4";
+const FILES = ["/", "/index.html", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)));
@@ -18,7 +18,7 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data ? e.data.text() : "" }; }
-  // Si la app está abierta, que suene el gluc en la página.
+  // Si la app está abierta, que vibre también desde la página.
   self.clients.matchAll({ type: "window", includeUncontrolled: true })
     .then((list) => list.forEach((c) => c.postMessage({ type: "agua" })));
   e.waitUntil(
@@ -29,7 +29,8 @@ self.addEventListener("push", (e) => {
       tag: "agua",
       renotify: true,
       requireInteraction: true,
-      vibrate: [300, 150, 300, 150, 300],
+      vibrate: [250, 150, 250],
+      silent: false,
     })
   );
 });
