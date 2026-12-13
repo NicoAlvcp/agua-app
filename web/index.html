@@ -166,7 +166,9 @@
     }
   });
 
-  testBtn.addEventListener("click", async () => { await pedirPermiso(); notificar(); });
+  // Vibra en el mismo instante del toque (algunos móviles solo lo permiten así).
+  testBtn.addEventListener("pointerdown", vibrar);
+  testBtn.addEventListener("click", async () => { vibrar(); await pedirPermiso(); notificar(); });
 
   // Si ya estaba activado, renueva la suscripción en silencio (por si cambió).
   if (localStorage.getItem(LS_ON) === "1" && localStorage.getItem(LS_MODE) === "push"
