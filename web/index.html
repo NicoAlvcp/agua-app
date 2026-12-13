@@ -83,7 +83,7 @@
 
   async function notificar() {
     vibrar();
-    const msg = "Es hora de tomar agua " + apodo();
+    const msg = "¡Es hora de tomar agua " + apodo() + "! 😊";
     if (!("Notification" in window) || Notification.permission !== "granted") { alert(msg); return; }
     const opts = { body: msg, tag: "agua", renotify: true, icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", vibrate: [200, 100, 200] };
     const reg = await swReady;
