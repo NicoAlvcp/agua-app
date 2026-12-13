@@ -1,0 +1,49 @@
+name: Build APK
+
+# Se ejecuta automáticamente al subir código a main,
+# y también puedes lanzarlo a mano desde la pestaña "Actions".
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Preparar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Preparar Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.24.5
+
+      - name: Generar el proyecto Android
+        run: flutter create --platforms=android --org com.nicoagua --project-name agua_app .
+
+      - name: Inyectar permisos y configuracion
+        run: python3 tools/patch_android.py
+
+      - name: Descargar dependencias
+        run: flutter pub get
+
+      - name: Generar el icono de botella de agua
+        run: dart run flutter_launcher_icons
+
+      - name: Compilar el APK (release)
+        run: flutter build apk --release
+
+      - name: Publicar el APK como artefacto descargable
+        uses: actions/upload-artifact@v4
+        with:
+          name: agua-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error

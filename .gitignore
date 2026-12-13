@@ -1,0 +1,19 @@
+# Flutter / Dart / Android (lo que genera la build, no hace falta subirlo)
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+pubspec.lock
+android/
+ios/
+linux/
+macos/
+windows/
+web/
+.idea/
+.vscode/
+
+# Windows / OneDrive
+Thumbs.db
+desktop.ini
