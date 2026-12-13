@@ -68,7 +68,24 @@
     return Uint8Array.from(raw, (c) => c.charCodeAt(0));
   }
 
+  // Sonido de agua "gluc gluc gluc gluc" + vibración (funciona con la app abierta).
+  const gluc = new Audio();
+  gluc.src = gluc.canPlayType("audio/ogg") ? "/gluc.ogg" : "/gluc.mp3";
+  gluc.preload = "auto";
+  function glucYVibrar() {
+    try { gluc.currentTime = 0; gluc.play().catch(() => {}); } catch (e) {}
+    if (navigator.vibrate) navigator.vibrate([180, 70, 180, 70, 180, 70, 260]);
+  }
+
+  // Si llega un aviso con la app abierta, también suena el gluc.
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("message", (ev) => {
+      if (ev.data && ev.data.type === "agua") glucYVibrar();
+    });
+  }
+
   async function notificar() {
+    glucYVibrar();
     const msg = "Es hora de tomar agua " + apodo();
     if (!("Notification" in window) || Notification.permission !== "granted") { alert(msg); return; }
     const opts = { body: msg, tag: "agua", renotify: true, icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", vibrate: [200, 100, 200] };
