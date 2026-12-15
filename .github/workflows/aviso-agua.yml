@@ -1,10 +1,11 @@
 name: Aviso de agua cada 2 horas
 
-# Cada 2 horas en punto (hora UTC). El servidor salta la noche (00:00–06:59)
-# según la hora local de cada móvil. Puede retrasarse unos minutos.
+# Lo intenta cada 15 min (el reloj de GitHub se salta intentos a veces).
+# El servidor decide: a cada móvil le manda el aviso solo cuando han pasado
+# ~2 horas desde el último, y nunca de noche (00:00–06:59 hora local del móvil).
 on:
   schedule:
-    - cron: "0 */2 * * *"
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 jobs:

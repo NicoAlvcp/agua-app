@@ -1,16 +1,25 @@
-// Envía el aviso "Es hora de tomar agua + apodo" a todos los móviles suscritos.
-// Lo llama el reloj de GitHub cada 2 horas. Salta la noche (00:00–06:59, hora local de cada móvil).
+// Envía el aviso "¡Es hora de tomar agua + apodo! 😊" a los móviles suscritos.
+// El reloj de GitHub lo llama cada 15 min, pero aquí controlamos que a cada
+// móvil solo le llegue cada ~2 horas, y que no suene de noche (00:00–06:59
+// hora local de cada móvil). Así, aunque GitHub se salte intentos, el aviso
+// llega igual cada 2 horas.
 import webpush from "web-push";
-import { list, del } from "@vercel/blob";
+import { list, del, put } from "@vercel/blob";
+import crypto from "node:crypto";
 
 const APODOS = ["cupcake","pastelito","mayonesa","pan con mermelada","pizza","donut","brownie","galleta","magdalena","croissant","churro","flan","gelatina","helado","paleta","chocolatina","bombón","caramelo","malvavisco","algodón de azúcar","tarta de queso","tiramisú","macarrón","profiterol","éclair","waffle","panqueque","tostada francesa","cinnamon roll","strudel","empanada","taco","quesadilla","burrito","nacho","hamburguesa","hot dog","papa frita","aro de cebolla","pretzel","palomita","nugget","sushi","ramen","dumpling","spaghetti","lasaña","ravioli","ñoqui","canelón","arroz con leche","natilla","crema catalana","pudín","merengue","bizcocho","ponqué","rollo de canela","palmerita","oreja","alfajor","turrón","mazapán","polvorón","roscón","empanadita","pan de yuca","arepa","buñuelo","tequeño","croqueta","samosa","spring roll","gyoza","bao","cheesecake","mousse","parfait","banana split","milkshake","frappé","smoothie","batido","granizado","raspado","gomita","chicle","toffee","fudge","praliné","trufa","ganache","crepe","blini","scone","muffin","bagel","focaccia","baguette","ciabatta","pan dulce","concha","cuernito","mantecada","gofre","tarta","pay","quiche","panettone","macaron","canutillo","melindro","suspiro","nube","dulce de leche"];
 
 const NOCHE_DESDE = 0; // 00:00
 const NOCHE_HASTA = 7; // hasta las 06:59
+const MIN_GAP_MS = 115 * 60 * 1000; // ~2 horas entre avisos por móvil
 
 function horaLocal(tz) {
   const h = parseInt(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: tz }).format(new Date()), 10);
   return h % 24;
+}
+
+function idFor(endpoint) {
+  return crypto.createHash("sha256").update(endpoint).digest("hex").slice(0, 40);
 }
 
 export default async function handler(req, res) {
@@ -19,6 +28,7 @@ export default async function handler(req, res) {
     return;
   }
   const force = req.query && req.query.force === "1";
+  const now = Date.now();
 
   webpush.setVapidDetails(
     "https://hora-de-tomar-agua.vercel.app",
@@ -26,7 +36,7 @@ export default async function handler(req, res) {
     process.env.VAPID_PRIVATE_KEY
   );
 
-  const resumen = { total: 0, sent: 0, night: 0, removed: 0, failed: 0 };
+  const resumen = { total: 0, sent: 0, waiting: 0, night: 0, removed: 0, failed: 0 };
   let cursor;
   do {
     const page = await list({ prefix: "subs/", cursor, limit: 1000 });
@@ -36,16 +46,22 @@ export default async function handler(req, res) {
       resumen.total++;
       let rec;
       try {
-        rec = await (await fetch(`${blob.url}?t=${Date.now()}`, { cache: "no-store" })).json();
+        rec = await (await fetch(`${blob.url}?t=${now}`, { cache: "no-store" })).json();
       } catch {
         resumen.failed++;
         continue;
       }
+
       const h = horaLocal(rec.tz || "UTC");
       if (!force && h >= NOCHE_DESDE && h < NOCHE_HASTA) {
         resumen.night++;
         continue;
       }
+      if (!force && now - (rec.lastSentAt || 0) < MIN_GAP_MS) {
+        resumen.waiting++;
+        continue;
+      }
+
       const apodo = APODOS[Math.floor(Math.random() * APODOS.length)];
       const payload = JSON.stringify({
         title: "💧 Es hora de tomar agua",
@@ -54,6 +70,16 @@ export default async function handler(req, res) {
       try {
         await webpush.sendNotification(rec.subscription, payload, { TTL: 3600, urgency: "high" });
         resumen.sent++;
+        rec.lastSentAt = now;
+        try {
+          await put(`subs/${idFor(rec.subscription.endpoint)}.json`, JSON.stringify(rec), {
+            access: "public",
+            addRandomSuffix: false,
+            allowOverwrite: true,
+            contentType: "application/json",
+            cacheControlMaxAge: 60,
+          });
+        } catch (e) {}
       } catch (err) {
         if (err && (err.statusCode === 404 || err.statusCode === 410)) {
           await del(blob.url);
