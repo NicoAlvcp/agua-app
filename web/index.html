@@ -75,6 +75,15 @@
     display: inline-block; margin-top: 13px; background: transparent; color: #7cc0f7;
     font-size: 14px; padding: 12px 18px; border: 1.5px solid rgba(124,192,247,.4); border-radius: 13px;
   }
+  .poke { margin-top: 14px; }
+  .poke .lbl { font-size: 14px; color: #9fd0f7; margin-bottom: 12px; }
+  .fld {
+    width: 100%; font-family: inherit; font-size: 16px; text-align: center; color: #eaf4ff;
+    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14);
+    border-radius: 13px; padding: 13px; margin-bottom: 12px; outline: none;
+  }
+  .fld:focus { border-color: #2f9bf0; }
+  .poke-msg { font-size: 13px; margin-top: 10px; min-height: 16px; color: #9fd0f7; }
 </style>
 </head>
 <body>
@@ -107,6 +116,13 @@
   <div class="card">
     <button id="toggle" class="primary">Activar recordatorios</button>
     <button id="test" class="ghost">Probar notificación ahora</button>
+  </div>
+
+  <div class="card poke" id="pokeCard" style="display:none;">
+    <p class="lbl">Enviar recordatorio al otro teléfono 💧</p>
+    <input id="pokeWord" class="fld" value="malcriada" maxlength="30" autocomplete="off" aria-label="Palabra">
+    <button id="pokeBtn" class="primary">Enviar ahora</button>
+    <p class="poke-msg" id="pokeMsg"></p>
   </div>
 
 <script>
@@ -240,6 +256,43 @@
       && "Notification" in window && Notification.permission === "granted") {
     suscribirPush().catch(() => {});
   }
+
+  // --- Botón para avisar al otro teléfono (solo en el teléfono de Guayaquil/Bogotá) ---
+  const TZ = (Intl.DateTimeFormat().resolvedOptions().timeZone) || "";
+  const pokeCard = document.getElementById("pokeCard");
+  const pokeBtn = document.getElementById("pokeBtn");
+  const pokeWord = document.getElementById("pokeWord");
+  const pokeMsg = document.getElementById("pokeMsg");
+  if (/Guayaquil|Bogota/.test(TZ)) pokeCard.style.display = "block";
+
+  pokeBtn.addEventListener("pointerdown", vibrar);
+  pokeBtn.addEventListener("click", async () => {
+    pokeBtn.disabled = true;
+    pokeMsg.textContent = "Enviando…";
+    try {
+      const reg = await swReady;
+      const sub = reg && await reg.pushManager.getSubscription();
+      if (!sub) {
+        pokeMsg.textContent = "Primero activa los recordatorios arriba. ⬆️";
+        return;
+      }
+      const word = (pokeWord.value || "").trim() || "malcriada";
+      const r = await fetch("/api/poke", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ from: sub.endpoint, word }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.sent > 0) pokeMsg.textContent = "¡Enviado! 💧😄";
+      else if (r.ok) pokeMsg.textContent = "No hay otro teléfono conectado ahora.";
+      else pokeMsg.textContent = "No se pudo enviar. Inténtalo otra vez.";
+    } catch (e) {
+      pokeMsg.textContent = "Sin conexión. Inténtalo otra vez.";
+    } finally {
+      pokeBtn.disabled = false;
+      setTimeout(() => { pokeMsg.textContent = ""; }, 4000);
+    }
+  });
 
   document.addEventListener("visibilitychange", () => { if (!document.hidden) render(); });
   setInterval(render, 1000);
