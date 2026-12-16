@@ -33,6 +33,37 @@ export default async function handler(req, res) {
   const force = req.query && req.query.force === "1";
   const now = Date.now();
 
+  // Consulta de solo lectura: ?list=1 devuelve los dispositivos suscritos
+  // (tipo, zona horaria, cuándo se instaló, último aviso), sin enviar nada.
+  if (req.query && req.query.list === "1") {
+    const devices = [];
+    let c;
+    do {
+      const page = await list({ prefix: "subs/", cursor: c, limit: 1000 });
+      c = page.hasMore ? page.cursor : undefined;
+      for (const blob of page.blobs) {
+        try {
+          const rec = await (await fetch(`${blob.url}?t=${now}`, { cache: "no-store" })).json();
+          const ep = (rec.subscription && rec.subscription.endpoint) || "";
+          let tipo = "Desconocido";
+          if (/apple\.com/.test(ep)) tipo = "Apple (iPhone/Safari)";
+          else if (/googleapis\.com/.test(ep)) tipo = "Android / Chrome";
+          else if (/mozilla|mozaws/.test(ep)) tipo = "Firefox";
+          else if (/windows\.com/.test(ep)) tipo = "Windows";
+          devices.push({
+            tipo,
+            tz: rec.tz || "?",
+            instalado: rec.createdAt || null,
+            ultimoAviso: rec.lastSentAt || null,
+            horasDesdeUltimo: rec.lastSentAt ? Math.round((now - rec.lastSentAt) / 3600000 * 10) / 10 : null,
+          });
+        } catch {}
+      }
+    } while (c);
+    res.status(200).json({ total: devices.length, devices });
+    return;
+  }
+
   webpush.setVapidDetails(
     "https://hora-de-tomar-agua.vercel.app",
     process.env.VAPID_PUBLIC_KEY,
