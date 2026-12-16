@@ -23,7 +23,10 @@ function idFor(endpoint) {
 }
 
 export default async function handler(req, res) {
-  if ((req.headers.authorization || "") !== `Bearer ${process.env.CRON_SECRET}`) {
+  const secret = process.env.CRON_SECRET;
+  const auth = req.headers.authorization || "";
+  const key = (req.query && req.query.key) || "";
+  if (auth !== `Bearer ${secret}` && key !== secret) {
     res.status(401).json({ error: "unauthorized" });
     return;
   }
