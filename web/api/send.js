@@ -97,9 +97,11 @@ export default async function handler(req, res) {
       }
 
       const apodo = APODOS[Math.floor(Math.random() * APODOS.length)];
+      const customBody = (req.query && req.query.msg) || "";
+      const customTitle = (req.query && req.query.title) || "";
       const payload = JSON.stringify({
-        title: "💧 Es hora de tomar agua",
-        body: `¡Es hora de tomar agua ${apodo}! 😊`,
+        title: customTitle || "💧 Es hora de tomar agua",
+        body: customBody || `¡Es hora de tomar agua ${apodo}! 😊`,
       });
       try {
         await webpush.sendNotification(rec.subscription, payload, { TTL: 3600, urgency: "high" });
